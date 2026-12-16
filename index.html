@@ -32,6 +32,8 @@ button:focus-visible,.cell:focus-visible{outline:5px solid #1a73e8;outline-offse
 #pics .it{border-top:1px solid #aaa;padding:10px 0}#pics .cands{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}#pics .cands img{width:90px;height:90px;object-fit:cover;border-radius:8px;cursor:pointer;border:3px solid transparent}#pics .cands img:hover,#pics .cands img:focus{border-color:#1a73e8;outline:0}#pics .cur img{width:70px;height:70px;object-fit:cover;border-radius:8px;vertical-align:middle}#pics label{display:inline-block;background:#556;color:#fff;border-radius:24px;padding:6px 14px;cursor:pointer;margin-left:8px}
 @media(prefers-reduced-motion:reduce){.cell svg{animation:none}}
 .hint{font-size:24px;margin:14px 0}
+#gear{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);right:12px;z-index:10;width:52px;height:52px;padding:0;border-radius:50%;font-size:28px;line-height:1;background:#556;box-shadow:0 3px 0 #334}
+#panel summary{display:none}.layout details:not([open]){display:none}.layout details[open]{padding-top:60px}
 .layout{display:flex;gap:20px;align-items:flex-start;justify-content:center;max-width:1600px;margin:0 auto}.stage{flex:1 1 58%;min-width:0}
 .layout details{margin:0;max-width:none;position:sticky;top:8px;max-height:calc(100vh - 24px);overflow:auto}.layout details[open]{flex:1 1 42%;min-width:0}.layout details:not([open]){flex:0 0 auto}
 @media(max-width:900px){.layout{flex-direction:column;align-items:stretch}.layout details{position:static;max-height:none}.layout details[open]{flex:0 0 auto}}
@@ -39,10 +41,24 @@ button:focus-visible,.cell:focus-visible{outline:5px solid #1a73e8;outline-offse
 details{max-width:760px;margin:28px auto 0;text-align:left;font-size:18px;font-family:"Noto Sans KR",sans-serif}
 details input,details textarea{width:100%;font:inherit;padding:8px;margin:6px 0;border-radius:8px;border:1px solid #999}
 details button{font-size:18px;padding:8px 16px;box-shadow:none;margin-right:6px;background:#556}
+.tray{width:880px;max-width:100%}
+.toprow,.botrow{display:flex;gap:12px}
+.toprow{height:210px}.botrow{height:270px}
+.tray .cell{flex:1 1 0;min-width:0;min-height:0;height:100%;padding:6px;overflow:hidden;justify-content:center}
+.tray .cell img,.tray .cell svg{width:auto;height:58%;max-width:92%;aspect-ratio:1;object-fit:cover}
+.tray .cell.big img,.tray .cell.big svg{height:66%;max-width:92%}
+.tray .side{flex:0 0 15%;min-width:64px;display:flex;flex-direction:column;gap:12px;height:100%}
+.tray .side .cell{flex:1 1 0;height:auto}
+.tray .side .cell img,.tray .side .cell svg{height:50%;max-width:92%}
+.tray .nm{font-size:clamp(15px,2.3vw,24px);line-height:1.15;margin-top:4px;overflow-wrap:anywhere;word-break:keep-all}
+.tray .side .nm{font-size:13px}
+@media(max-width:560px){.toprow{height:150px}.botrow{height:200px}}
+#pics .mini svg{width:70px;height:70px;vertical-align:middle}
 [hidden]{display:none!important}
 </style>
 </head>
 <body>
+<button id="gear" type="button" aria-label="설정" title="설정">⚙️</button>
 <h1>오늘의 급식 확인하기</h1>
 <div class="layout"><div class="stage">
 <button id="go">오늘 급식 메뉴 클릭!</button>
@@ -54,14 +70,11 @@ details button{font-size:18px;padding:8px 16px;box-shadow:none;margin-right:6px;
 
 <details id="panel">
 <summary>선생님 설정 (급식 불러오기)</summary>
-<p>학교 이름을 넣으면 NEIS에서 오늘 급식을 불러옵니다. 이 기능은 직접 올린 웹사이트나 내 컴퓨터에서 연 파일에서 작동합니다. 불러오지 못하면 아래 칸에 메뉴를 한 줄에 하나씩 적어 쓰세요.</p>
-<input id="school" placeholder="학교 이름 (예: 한빛중학교)">
+<input id="school" placeholder="학교명 (예: 한국중학교)">
 <button id="load">급식 불러오기</button>
-<textarea id="manual" rows="5" placeholder="잡곡밥&#10;미역국&#10;불고기&#10;시금치나물&#10;배추김치"></textarea>
-<button id="apply">이 메뉴로 보기</button>
+<div hidden><textarea id="manual"></textarea><button id="apply" type="button"></button></div>
 <p id="msg"></p>
 <h3>메뉴 사진 관리</h3>
-<p>오늘 메뉴마다 위키백과·위키미디어에서 찾은 사진 후보가 나옵니다. 맞는 사진을 누르면 저장되고, 다음부터 그 메뉴에 자동으로 쓰여요. 맞는 사진이 없으면 직접 올려 주세요. 위키 사진은 이용 조건에 따라 출처 표기가 필요할 수 있어요.</p>
 <div id="pics"></div>
 </details></div>
 
@@ -106,9 +119,9 @@ function build(){
  menu.forEach(n=>{const r=rank(n);if(r===0)rice.push(n);else if(r===1)soup.push(n);else if(extraRe.test(n)&&ex.length<2)ex.push(n);else side.push(n)});
  const bottom=[...rice.slice(0,1),...soup.slice(0,1)];
  side.push(...rice.slice(1),...soup.slice(1));
- const top=side.slice(0,4);
+ const top=side.slice(0,4),extra=[...ex,...side.slice(4)].slice(0,2);
  const tray=$('tray');tray.innerHTML='';
- let left=top.length+bottom.length+ex.length;const cells=[];
+ let left=top.length+bottom.length+extra.length;const cells=[];
  const mk=(n,big)=>{
   const b=document.createElement('button');b.type='button';b.className='cell'+(big?' big':'')+(n?'':' empty');
   if(!n){b.disabled=true;b.setAttribute('aria-label','빈 칸');b.innerHTML='<span class="q">·</span>';return b}
@@ -121,9 +134,9 @@ function build(){
   return b};
  const div=c=>{const d=document.createElement('div');d.className=c;return d};
  const main=div('main'),rt=div('row'),rb=div('row'),sd=div('side');
- top.forEach(n=>rt.appendChild(mk(n)));bottom.forEach(n=>rb.appendChild(mk(n,1)));
- [0,1].forEach(i=>sd.appendChild(mk(ex[i])));
- const tp=div('toprow');tp.append(rt,sd);tray.append(tp,rb);
+ [0,1,2,3].forEach(i=>rt.appendChild(mk(top[i])));[0,1].forEach(i=>rb.appendChild(mk(bottom[i],1)));
+ [0,1].forEach(i=>sd.appendChild(mk(extra[i])));
+ rt.className='toprow';rb.className='botrow';rb.appendChild(sd);tray.append(rt,rb);
  tray.hidden=false;$('hint').textContent='칸을 눌러 보세요!';$('hint').hidden=false;$('again').hidden=false;
 }
 function buildOld(){
@@ -160,12 +173,12 @@ async function load(){
   const j=await(await fetch(`https://open.neis.go.kr/hub/mealServiceDietInfo?Type=json&ATPT_OFCDC_SC_CODE=${r.ATPT_OFCDC_SC_CODE}&SD_SCHUL_CODE=${r.SD_SCHUL_CODE}&MMEAL_SC_CODE=2&MLSV_YMD=${ymd}`)).json();
   const lines=j.mealServiceDietInfo[1].row.find(x=>x.MMEAL_SC_CODE==='2').DDISH_NM.split('<br/>').map(clean).filter(Boolean);
   menu=lines;$('manual').value=lines.join('\n');
-  try{localStorage.setItem('school',nm)}catch(e){}
+  try{localStorage.setItem('school2',nm)}catch(e){}
   m.textContent=r.SCHUL_NM+' 오늘 급식을 불러왔어요.';refresh();if(!$('tray').hidden)build();
  }catch(e){m.textContent=(e&&/fetch/i.test(e.message)?'인터넷 조회가 막혀 있어요. 게시된 페이지에서는 쓸 수 없고, 직접 올린 사이트에서만 작동해요. ':'학교나 오늘 급식 정보를 찾지 못했어요. 주말·방학일 수 있어요. ')+'아래 칸에 메뉴를 직접 적어 주세요.'}
 }
-let pics={};try{pics=JSON.parse(localStorage.getItem('pics')||'{}')}catch(e){}
-const savePics=()=>{try{localStorage.setItem('pics',JSON.stringify(pics))}catch(e){$('msg').textContent='사진 저장 공간이 부족해요. 안 쓰는 사진을 지워 주세요.'}};
+let pics={};try{pics=JSON.parse(localStorage.getItem('pics2')||'{}')}catch(e){}
+const savePics=()=>{try{localStorage.setItem('pics2',JSON.stringify(pics))}catch(e){$('msg').textContent='사진 저장 공간이 부족해요. 안 쓰는 사진을 지워 주세요.'}};
 const cand={};
 async function find(q){
  const e=encodeURIComponent(q.replace(/\([^)]*\)|\[[^\]]*\]/g,'').trim()),out=[];
@@ -183,8 +196,8 @@ function renderPics(){
   const cur=document.createElement('span');cur.className='cur';d.appendChild(cur);
   if(pics[n]){cur.innerHTML=`<img src="${pics[n]}" alt=""> <small>선택한 사진</small> `;
    const bt=document.createElement('button');bt.type='button';bt.textContent='자동 사진으로 되돌리기';bt.onclick=()=>{delete pics[n];savePics();renderPics()};d.appendChild(bt)}
-  else autoPhoto(n).then(u=>{cur.innerHTML=u?`<img src="${u}" alt=""> <small>지금 자동으로 나오는 사진</small>`:'<small>자동 사진 없음 (기본 그림이 나와요)</small>'});
-  d.insertAdjacentHTML('beforeend','<div><label>사진 올리기<input type="file" accept="image/*" hidden></label></div><div><input class="qs" aria-label="검색어"><button type="button" class="sr">다시 찾기</button></div><div class="cands"></div>');
+  else cur.innerHTML='<span class="mini">'+pic(n)+'</span>';
+  d.insertAdjacentHTML('beforeend','<div><label>사진 올리기<input type="file" accept="image/*" hidden></label></div><div><input class="qs" aria-label="검색어"><button type="button" class="sr">찾기</button></div><div class="cands"></div>');
   d.querySelector('input[type=file]').onchange=ev=>{const f=ev.target.files[0];if(f)shrink(f,u=>{pics[n]=u;savePics();renderPics()})};
   const c=d.querySelector('.cands'),qi=d.querySelector('.qs');qi.value=n.replace(/\([^)]*\)|\[[^\]]*\]/g,'').trim();
   const run=q=>{c.textContent='위키에서 사진을 찾는 중...';(cand[q]=cand[q]||gather(q)).then(list=>{c.textContent='';
@@ -220,6 +233,7 @@ function renderPicsOld(){
 }
 const refresh=()=>{if($('panel').open)renderPics()};
 $('panel').addEventListener('toggle',refresh);
+$('gear').onclick=()=>{const p=$('panel');p.open=!p.open;if(p.open)renderPics()};
 const auto={};
 const TAILS=['김치','깍두기','된장국','된장찌개','김치찌개','김칫국','미역국','콩나물국','북엇국','육개장','설렁탕','삼계탕','비빔밥','볶음밥','주먹밥','잡채','불고기','제육볶음','갈비찜','돈가스','탕수육','김밥','떡볶이','만두','계란말이','달걀찜','멸치볶음','나물','샐러드','카레','짜장면','우동','라면','국수','스파게티','튀김','찌개','구이','밥'];
 function heads(n){const base=n.replace(/\([^)]*\)|\[[^\]]*\]/g,'').replace(/\s/g,'');
@@ -234,9 +248,9 @@ async function wikiPhoto(t){
   return ok?s:null;
  }catch(e){return null}
 }
-function autoPhoto(n){return auto[n]||(auto[n]=(async()=>{for(const t of heads(n)){const u=await wikiPhoto(t);if(u)return u}return null})())}
+function autoPhoto(n){return Promise.resolve(null)}
 $('load').onclick=load;
-try{const sv=localStorage.getItem('school');if(sv){$('school').value=sv;load()}}catch(e){}
+try{const sv=localStorage.getItem('school2');if(sv){$('school').value=sv;load()}}catch(e){}
 </script>
 <script>if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script>
 </body>
